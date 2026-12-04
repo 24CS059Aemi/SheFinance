@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import DashboardNav from '../components/DashboardNav';
+import { supportAPI } from '../api';
 
 export default function Support() {
   const [userName, setUserName] = useState('');
@@ -13,6 +14,8 @@ export default function Support() {
   const [category, setCategory] = useState('general');
   const [tickets, setTickets] = useState([]);
   const [toast, setToast] = useState('');
+  const [toastType, setToastType] = useState('success');
+  const [submitting, setSubmitting] = useState(false);
   const [faqOpen, setFaqOpen] = useState(null);
 
   const isLoggedIn = !!localStorage.getItem('userName');
@@ -38,38 +41,52 @@ export default function Support() {
     }
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     if (!subject.trim() || !message.trim()) {
       alert('Please fill in both subject and description.');
       return;
     }
-    const name = userName || 'Guest User';
-    const email = userEmail || 'guest@shefinance.in';
-    const all = JSON.parse(localStorage.getItem('sheFinanceTickets') || '[]');
-    const newT = {
-      id: 'TCK-' + Math.floor(100 + Math.random() * 900),
-      name: name,
-      user: name,
-      email: email,
-      category: category,
-      subject: subject.trim(),
-      msg: message.trim(),
-      message: message.trim(),
-      date: new Date().toISOString().split('T')[0],
-      status: 'pending',
-      reply: ''
-    };
-    all.push(newT);
-    localStorage.setItem('sheFinanceTickets', JSON.stringify(all));
-    setSubject('');
-    setMessage('');
-    loadTickets(email);
-    showToast('Your inquiry has been submitted! Support team will respond shortly.');
+    setSubmitting(true);
+    try {
+      const email = userEmail.trim();
+      const data = await supportAPI.submit({
+        name: userName || 'Guest User',
+        email,
+        category,
+        subject: subject.trim(),
+        message: message.trim(),
+      });
+      const savedTicket = data.ticket;
+      const all = JSON.parse(localStorage.getItem('sheFinanceTickets') || '[]');
+      all.push({
+        id: savedTicket._id,
+        name: savedTicket.name,
+        user: savedTicket.name,
+        email: savedTicket.email,
+        category: savedTicket.category,
+        subject: savedTicket.subject,
+        msg: savedTicket.message,
+        message: savedTicket.message,
+        date: savedTicket.createdAt?.split('T')[0] || new Date().toISOString().split('T')[0],
+        status: savedTicket.status.toLowerCase(),
+        reply: savedTicket.adminReply || '',
+      });
+      localStorage.setItem('sheFinanceTickets', JSON.stringify(all));
+      setSubject('');
+      setMessage('');
+      loadTickets(email);
+      showToast('Your inquiry has been submitted! Support team will respond shortly.');
+    } catch (err) {
+      showToast(err.message || 'Unable to submit your inquiry. Please try again.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
   }
 
-  function showToast(msg) {
+  function showToast(msg, type = 'success') {
     setToast(msg);
+    setToastType(type);
     setTimeout(() => setToast(''), 3500);
   }
 
@@ -83,8 +100,8 @@ export default function Support() {
   const content = (
     <div className="container" style={{ maxWidth: '1100px', margin: '30px auto', padding: '0 20px' }}>
       {toast && (
-        <div style={{ position: 'fixed', bottom: '30px', right: '30px', background: '#2ecc71', color: '#fff', padding: '14px 24px', borderRadius: '10px', boxShadow: '0 5px 20px rgba(0,0,0,0.15)', zIndex: 9999, display: 'flex', alignItems: 'center', gap: '10px', fontWeight: 500 }}>
-          <i className="fa-solid fa-circle-check"></i> {toast}
+        <div style={{ position: 'fixed', bottom: '30px', right: '30px', background: toastType === 'error' ? '#c0392b' : '#2ecc71', color: '#fff', padding: '14px 24px', borderRadius: '10px', boxShadow: '0 5px 20px rgba(0,0,0,0.15)', zIndex: 9999, display: 'flex', alignItems: 'center', gap: '10px', fontWeight: 500 }}>
+          <i className={`fa-solid ${toastType === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'}`}></i> {toast}
         </div>
       )}
 
@@ -177,8 +194,8 @@ export default function Support() {
                 />
               </div>
 
-              <button type="submit" className="btn btn-primary" style={{ padding: '12px 28px', fontSize: '0.95rem' }}>
-                <i className="fa-solid fa-paper-plane" style={{ marginRight: '8px' }}></i> Submit Support Ticket
+              <button type="submit" className="btn btn-primary" disabled={submitting} style={{ padding: '12px 28px', fontSize: '0.95rem' }}>
+                <i className={`fa-solid ${submitting ? 'fa-spinner fa-spin' : 'fa-paper-plane'}`} style={{ marginRight: '8px' }}></i> {submitting ? 'Submitting...' : 'Submit Support Ticket'}
               </button>
             </form>
           </div>

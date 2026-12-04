@@ -68,7 +68,7 @@ export default function Home() {
             <div className="support-box" id="support">
               <h3><i className="fa-solid fa-headset"></i> Need Help?</h3>
               <p>Our support team is here to guide you through your financial journey. Reach out anytime.</p>
-              <a href="#" className="btn btn-outline">Contact Support</a>
+              <Link to="/support" className="btn btn-outline">Contact Support</Link>
             </div>
           </div>
         </div>

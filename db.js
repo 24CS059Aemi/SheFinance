@@ -1,14 +1,13 @@
 const mongoose = require('mongoose');
 
-const connectDB = async () => {
-  try {
-    const conn = await mongoose.connect(process.env.MONGODB_URI);
+const connectDB = async() => {
+    const uri = process.env.MONGODB_URI;
+    if (!uri) {
+        throw new Error('MONGODB_URI is not configured. Set it in the deployment environment.');
+    }
+
+    const conn = await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
     console.log(`✅ MongoDB Atlas Connected: ${conn.connection.host}`);
-  } catch (error) {
-    console.error(`❌ MongoDB Connection Error: ${error.message}`);
-    console.log(`⚠️  Retrying connection in 5 seconds...`);
-    setTimeout(connectDB, 5000);
-  }
 };
 
 module.exports = connectDB;
